@@ -1,0 +1,597 @@
+-- WindUI Loader
+local cloneref = (cloneref or clonereference or function(instance)
+	return instance
+end)
+local ReplicatedStorage = cloneref(game:GetService("ReplicatedStorage"))
+local HttpService = cloneref(game:GetService("HttpService"))
+
+local WindUI
+
+do
+	local ok, result = pcall(function()
+		return require("./src/Init")
+	end)
+
+	if ok then
+		WindUI = result
+	else
+		if cloneref(game:GetService("RunService")):IsStudio() then
+			WindUI = require(cloneref(ReplicatedStorage:WaitForChild("WindUI"):WaitForChild("Init")))
+		else
+			WindUI =
+				loadstring(game:HttpGet("https://raw.githubusercontent.com/Footagesus/WindUI/main/dist/main.lua"))()
+		end
+	end
+end
+
+-- Localization Data
+local Languages = {
+	["English"] = {
+		HomeTab = "Home",
+		SettingsTab = "Settings",
+		MiscTab = "Misc",
+		TrollTitle = "Troll Players",
+		TrollDesc = "Spams buttons and disappearing parts",
+		GloveTitle = "Claim Gloves",
+		GloveDesc = "Auto-touches all glove givers",
+		KeybindTitle = "UI Toggle Key",
+		KeybindDesc = "Change the key to open/close the UI",
+		LangTitle = "Language",
+		LangDesc = "Select UI language",
+		OpenButton = "Open Insans Hub",
+		FlyButton = "Load Fly Script",
+		IYButton = "Load Infinite Yield",
+	},
+	["Español"] = {
+		HomeTab = "Inicio",
+		SettingsTab = "Ajustes",
+		MiscTab = "Misc",
+		TrollTitle = "Troll Jugadores",
+		TrollDesc = "Spamea botones y partes desaparecientes",
+		GloveTitle = "Reclamar Guantes",
+		GloveDesc = "Auto-toca todos los guantes",
+		KeybindTitle = "Tecla de UI",
+		KeybindDesc = "Cambiar la tecla para abrir/cerrar la UI",
+		LangTitle = "Idioma",
+		LangDesc = "Seleccionar idioma de la UI",
+		OpenButton = "Abrir Insans Hub",
+		FlyButton = "Cargar Script de Vuelo",
+		IYButton = "Cargar Infinite Yield",
+	}
+}
+
+local CurrentLang = "English"
+
+-- Main Window
+local Window = WindUI:CreateWindow({
+	Title = "Container Hub",
+	Author = "Insane Troll Slap Tower",
+	Folder = "InsansHub",
+	Icon = "solar:home-2-bold",
+	OpenButton = {
+		Title = Languages[CurrentLang].OpenButton,
+		Enabled = true,
+		Draggable = true,
+	},
+})
+
+-- Bind Right Control to Open/Close UI (Default)
+local CurrentKeybind = Enum.KeyCode.RightControl
+Window:SetToggleKey(CurrentKeybind)
+
+-- Home Tab
+local HomeTab = Window:Tab({
+	Title = Languages[CurrentLang].HomeTab,
+	Icon = "solar:home-2-bold",
+	IconColor = Color3.fromHex("#10C550"),
+	IconShape = "Square",
+	Border = true,
+})
+
+-- Settings Tab
+local SettingsTab = Window:Tab({
+	Title = Languages[CurrentLang].SettingsTab,
+	Icon = "solar:hamburger-menu-bold",
+	IconColor = Color3.fromHex("#257AF7"),
+	IconShape = "Square",
+	Border = true,
+})
+
+-- Misc Tab
+local MiscTab = Window:Tab({
+	Title = Languages[CurrentLang].MiscTab,
+	Icon = "solar:widget-2-bold",
+	IconColor = Color3.fromHex("#FF6B6B"),
+	IconShape = "Square",
+	Border = true,
+})
+
+-- =================================================================
+-- SETTINGS TAB ELEMENTS
+-- =================================================================
+
+-- Language Dropdown
+local LangDropdown = SettingsTab:Dropdown({
+	Title = Languages[CurrentLang].LangTitle,
+	Desc = Languages[CurrentLang].LangDesc,
+	Values = { "English", "Español" },
+	Value = CurrentLang,
+	Callback = function(selectedLang)
+		CurrentLang = selectedLang
+		local L = Languages[CurrentLang]
+
+		-- Update Tab Titles
+		HomeTab:SetTitle(L.HomeTab)
+		SettingsTab:SetTitle(L.SettingsTab)
+		MiscTab:SetTitle(L.MiscTab)
+
+		-- Update Open Button Title
+		Window.OpenButton.Title = L.OpenButton
+
+		-- Update Toggle Titles/Descs
+		TrollToggle:SetTitle(L.TrollTitle)
+		TrollToggle:SetDescription(L.TrollDesc)
+		GloveToggle:SetTitle(L.GloveTitle)
+		GloveToggle:SetDescription(L.GloveDesc)
+
+		-- Update Settings Titles/Descs
+		LangDropdown:SetTitle(L.LangTitle)
+		LangDropdown:SetDescription(L.LangDesc)
+		KeybindDropdown:SetTitle(L.KeybindTitle)
+		KeybindDropdown:SetDescription(L.KeybindDesc)
+
+		-- Update Misc Buttons
+		FlyButton:SetTitle(L.FlyButton)
+		IYButton:SetTitle(L.IYButton)
+	end,
+})
+
+-- Keybind Dropdown
+local KeyOptions = {
+	"RightControl", "LeftControl", "B", "N", "M", "H", "K", "J", "P", "O"
+}
+
+local KeybindDropdown = SettingsTab:Dropdown({
+	Title = Languages[CurrentLang].KeybindTitle,
+	Desc = Languages[CurrentLang].KeybindDesc,
+	Values = KeyOptions,
+	Value = CurrentKeybind.Name,
+	Callback = function(selectedKey)
+		CurrentKeybind = Enum.KeyCode[selectedKey]
+		Window:SetToggleKey(CurrentKeybind)
+		WindUI:Notify({
+			Title = "Keybind Updated",
+			Content = "UI Toggle Key set to " .. selectedKey,
+			Icon = "solar:keyboard-bold",
+		})
+	end,
+})
+
+-- =================================================================
+-- HOME TAB ELEMENTS (TROLL & GLOVES)
+-- =================================================================
+
+-- Troll Players Toggle
+local IsTrolling = false
+local TrollToggle = HomeTab:Toggle({
+	Title = Languages[CurrentLang].TrollTitle,
+	Desc = Languages[CurrentLang].TrollDesc,
+	Callback = function(state)
+		IsTrolling = state
+
+		if state then
+			task.spawn(function()
+				local obby = workspace:WaitForChild("obby")
+				local hrp = game.Players.LocalPlayer.Character:WaitForChild("HumanoidRootPart")
+
+				local targets = {
+					obby:WaitForChild("button"),
+					obby:WaitForChild("button2"),
+					obby:WaitForChild("button3")
+				}
+
+				for _, part in ipairs(obby:GetChildren()) do
+					if part.Name == "DisappearingPart" then
+						table.insert(targets, part)
+					end
+				end
+
+				while IsTrolling do
+					for _, target in ipairs(targets) do
+						if target and target:IsDescendantOf(workspace) then
+							firetouchinterest(target, hrp, 0)
+							firetouchinterest(target, hrp, 1)
+						end
+					end
+					task.wait(0.1)
+				end
+			end)
+		end
+	end,
+})
+
+-- Claim Gloves Toggle
+local IsClaimingGloves = false
+local GloveToggle = HomeTab:Toggle({
+	Title = Languages[CurrentLang].GloveTitle,
+	Desc = Languages[CurrentLang].GloveDesc,
+	Callback = function(state)
+		IsClaimingGloves = state
+
+		if state then
+			task.spawn(function()
+				local givers = workspace:WaitForChild("givers")
+				local part = game.Players.LocalPlayer.Character:WaitForChild("HumanoidRootPart")
+
+				local gloves = {
+					givers:WaitForChild("clearhand1"):WaitForChild("Giver"),
+					givers:WaitForChild("greenhand1"):WaitForChild("Giver"),
+					givers:WaitForChild("goldhand1"):WaitForChild("Giver"),
+					givers:WaitForChild("silverhand1"):WaitForChild("Giver")
+				}
+
+				while IsClaimingGloves do
+					for _, glove in pairs(gloves) do
+						if glove and glove:IsDescendantOf(workspace) then
+							firetouchinterest(glove, part, 0)
+							firetouchinterest(glove, part, 1)
+						end
+					end
+					task.wait(0.1)
+				end
+			end)
+		end
+	end,
+})
+
+-- =================================================================
+-- MISC TAB ELEMENTS
+-- =================================================================
+
+-- Load Fly Script Button (Fixed - works after reset)
+local FlyButton = MiscTab:Button({
+	Title = Languages[CurrentLang].FlyButton,
+	Callback = function()
+		local Players = game:GetService("Players")
+		local RunService = game:GetService("RunService")
+		local UserInputService = game:GetService("UserInputService")
+		local player = Players.LocalPlayer
+
+		-- Prevent loading multiple times
+		if player:FindFirstChild("FlyScriptLoaded") then
+			WindUI:Notify({
+				Title = "Fly Script",
+				Content = "Fly script is already loaded!",
+				Icon = "solar:airplane-bold",
+			})
+			return
+		end
+
+		local marker = Instance.new("BoolValue")
+		marker.Name = "FlyScriptLoaded"
+		marker.Parent = player
+
+		local savedSpeed = 50
+		local screenGui = Instance.new("ScreenGui")
+		screenGui.Name = "FlyScreenGui"
+		screenGui.ResetOnSpawn = false
+		screenGui.Parent = player:WaitForChild("PlayerGui")
+
+		local toggleButton = Instance.new("TextButton")
+		toggleButton.Name = "ToggleFlyButton"
+		toggleButton.Text = "Fly OFF"
+		toggleButton.Size = UDim2.new(0, 100, 0, 50)
+		toggleButton.Position = UDim2.new(1, -220, 0, 10)
+		toggleButton.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+		toggleButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+		toggleButton.Font = Enum.Font.GothamBold
+		toggleButton.TextScaled = true
+		toggleButton.BackgroundTransparency = 0.2
+		toggleButton.Parent = screenGui
+
+		local speedBox = Instance.new("TextBox")
+		speedBox.Name = "SpeedBox"
+		speedBox.Text = tostring(savedSpeed)
+		speedBox.Size = UDim2.new(0, 100, 0, 50)
+		speedBox.Position = UDim2.new(1, -110, 0, 10)
+		speedBox.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+		speedBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+		speedBox.Font = Enum.Font.GothamBold
+		speedBox.TextScaled = true
+		speedBox.BackgroundTransparency = 0.2
+		speedBox.Parent = screenGui
+
+		local flying = false
+		local baseSpeed = savedSpeed
+		local flySpeed = baseSpeed
+		local forwardHold = 0
+		local inputFlags = { forward = false, back = false, left = false, right = false, up = false, down = false }
+
+		local bodyVelocity, bodyGyro
+		local tracks = {}
+		local connections = {}
+
+		local function cleanup()
+			for _, conn in pairs(connections) do
+				if conn then
+					conn:Disconnect()
+				end
+			end
+			table.clear(connections)
+
+			if bodyVelocity then
+				bodyVelocity:Destroy()
+				bodyVelocity = nil
+			end
+			if bodyGyro then
+				bodyGyro:Destroy()
+				bodyGyro = nil
+			end
+
+			for _, track in pairs(tracks) do
+				if track then
+					track:Stop()
+				end
+			end
+			table.clear(tracks)
+
+			flying = false
+			toggleButton.Text = "Fly OFF"
+		end
+
+		local function setupCharacter(character)
+			cleanup()
+
+			local humanoid = character:WaitForChild("Humanoid")
+			local HRP = character:WaitForChild("HumanoidRootPart")
+			local Camera = workspace.CurrentCamera
+
+			bodyVelocity = Instance.new("BodyVelocity")
+			bodyVelocity.MaxForce = Vector3.new(1e5, 1e5, 1e5)
+
+			bodyGyro = Instance.new("BodyGyro")
+			bodyGyro.MaxTorque = Vector3.new(1e5, 1e5, 1e5)
+
+			local function newAnim(id)
+				local anim = Instance.new("Animation")
+				anim.AnimationId = "rbxassetid://" .. id
+				return anim
+			end
+
+			local animations = {
+				forward = newAnim(90872539),
+				up = newAnim(90872539),
+				right1 = newAnim(136801964),
+				right2 = newAnim(142495255),
+				left1 = newAnim(136801964),
+				left2 = newAnim(142495255),
+				flyLow1 = newAnim(97169019),
+				flyLow2 = newAnim(282574440),
+				flyFast = newAnim(282574440),
+				back1 = newAnim(136801964),
+				back2 = newAnim(106772613),
+				back3 = newAnim(42070810),
+				back4 = newAnim(214744412),
+				down = newAnim(233322916),
+				idle1 = newAnim(97171309)
+			}
+
+			for name, anim in pairs(animations) do
+				tracks[name] = humanoid:LoadAnimation(anim)
+			end
+
+			local function stopAll()
+				for _, track in pairs(tracks) do
+					if track then
+						track:Stop()
+					end
+				end
+			end
+
+			local function startFlying()
+				if not HRP or not HRP.Parent then return end
+				flying = true
+				forwardHold = 0
+				flySpeed = baseSpeed
+				bodyVelocity.Parent = HRP
+				bodyGyro.Parent = HRP
+				humanoid.PlatformStand = true
+				toggleButton.Text = "Fly ON"
+			end
+
+			local function stopFlying()
+				flying = false
+				if bodyVelocity then bodyVelocity.Parent = nil end
+				if bodyGyro then bodyGyro.Parent = nil end
+				if humanoid then humanoid.PlatformStand = false end
+				stopAll()
+				toggleButton.Text = "Fly OFF"
+			end
+
+			local function toggleFly()
+				if flying then
+					stopFlying()
+				else
+					startFlying()
+				end
+			end
+
+			-- Button click
+			table.insert(connections, toggleButton.MouseButton1Click:Connect(toggleFly))
+
+			-- Speed box
+			table.insert(connections, speedBox.FocusLost:Connect(function()
+				local num = tonumber(speedBox.Text)
+				if num and num > 0 then
+					baseSpeed = num
+					savedSpeed = num
+					if flying then
+						flySpeed = baseSpeed
+					end
+				else
+					speedBox.Text = tostring(baseSpeed)
+				end
+			end))
+
+			-- Input Began
+			table.insert(connections, UserInputService.InputBegan:Connect(function(input, gameProcessed)
+				if gameProcessed then return end
+
+				if input.KeyCode == Enum.KeyCode.F then
+					toggleFly()
+					return
+				end
+
+				if input.KeyCode == Enum.KeyCode.W then inputFlags.forward = true end
+				if input.KeyCode == Enum.KeyCode.S then inputFlags.back = true end
+				if input.KeyCode == Enum.KeyCode.A then inputFlags.left = true end
+				if input.KeyCode == Enum.KeyCode.D then inputFlags.right = true end
+				if input.KeyCode == Enum.KeyCode.E then inputFlags.up = true end
+				if input.KeyCode == Enum.KeyCode.Q then inputFlags.down = true end
+			end))
+
+			-- Input Ended
+			table.insert(connections, UserInputService.InputEnded:Connect(function(input)
+				if input.KeyCode == Enum.KeyCode.W then inputFlags.forward = false end
+				if input.KeyCode == Enum.KeyCode.S then inputFlags.back = false end
+				if input.KeyCode == Enum.KeyCode.A then inputFlags.left = false end
+				if input.KeyCode == Enum.KeyCode.D then inputFlags.right = false end
+				if input.KeyCode == Enum.KeyCode.E then inputFlags.up = false end
+				if input.KeyCode == Enum.KeyCode.Q then inputFlags.down = false end
+			end))
+
+			-- RenderStepped
+			table.insert(connections, RunService.RenderStepped:Connect(function(dt)
+				if not flying then return end
+				if not HRP or not HRP.Parent then return end
+
+				if not inputFlags.forward then
+					forwardHold = 0
+				end
+
+				local dir = Vector3.zero
+				local camCF = Camera.CFrame
+
+				if inputFlags.forward then dir += camCF.LookVector end
+				if inputFlags.back then dir -= camCF.LookVector end
+				if inputFlags.left then dir -= camCF.RightVector end
+				if inputFlags.right then dir += camCF.RightVector end
+				if inputFlags.up then dir += Vector3.yAxis end
+				if inputFlags.down then dir -= Vector3.yAxis end
+
+				if dir.Magnitude > 0 then
+					dir = dir.Unit
+				end
+
+				bodyVelocity.Velocity = dir * flySpeed
+				bodyGyro.CFrame = camCF
+
+				-- Animation Logic
+				if inputFlags.up then
+					if not tracks.up.IsPlaying then
+						stopAll()
+						tracks.up:Play()
+					end
+				elseif inputFlags.down then
+					if not tracks.down.IsPlaying then
+						stopAll()
+						tracks.down:Play()
+					end
+				elseif inputFlags.left then
+					if not tracks.left1.IsPlaying then
+						stopAll()
+						tracks.left1:Play()
+						tracks.left1.TimePosition = 2.0
+						tracks.left1:AdjustSpeed(0)
+						tracks.left2:Play()
+						tracks.left2.TimePosition = 0.5
+						tracks.left2:AdjustSpeed(0)
+					end
+				elseif inputFlags.right then
+					if not tracks.right1.IsPlaying then
+						stopAll()
+						tracks.right1:Play()
+						tracks.right1.TimePosition = 1.1
+						tracks.right1:AdjustSpeed(0)
+						tracks.right2:Play()
+						tracks.right2.TimePosition = 0.5
+						tracks.right2:AdjustSpeed(0)
+					end
+				elseif inputFlags.back then
+					if not tracks.back1.IsPlaying then
+						stopAll()
+						tracks.back1:Play()
+						tracks.back1.TimePosition = 5.3
+						tracks.back1:AdjustSpeed(0)
+						tracks.back2:Play()
+						tracks.back2:AdjustSpeed(0)
+						tracks.back3:Play()
+						tracks.back3.TimePosition = 0.8
+						tracks.back3:AdjustSpeed(0)
+						tracks.back4:Play()
+						tracks.back4.TimePosition = 1
+						tracks.back4:AdjustSpeed(0)
+					end
+				elseif inputFlags.forward then
+					forwardHold += dt
+					if forwardHold >= 3 then
+						if not tracks.flyFast.IsPlaying then
+							stopAll()
+							flySpeed = baseSpeed * 1.3
+							tracks.flyFast:Play()
+							tracks.flyFast:AdjustSpeed(0.05)
+						end
+					else
+						if not tracks.flyLow1.IsPlaying then
+							stopAll()
+							flySpeed = baseSpeed
+							tracks.flyLow1:Play()
+							tracks.flyLow2:Play()
+						end
+					end
+				else
+					if not tracks.idle1.IsPlaying then
+						stopAll()
+						tracks.idle1:Play()
+						tracks.idle1:AdjustSpeed(0)
+					end
+				end
+			end))
+
+			-- Auto stop fly if character dies
+			table.insert(connections, humanoid.Died:Connect(function()
+				stopFlying()
+			end))
+		end
+
+		-- Setup for current character
+		if player.Character then
+			setupCharacter(player.Character)
+		end
+
+		-- Re-setup every time you respawn
+		player.CharacterAdded:Connect(function(character)
+			task.wait(0.3) -- small delay so character fully loads
+			setupCharacter(character)
+		end)
+
+		WindUI:Notify({
+			Title = "Fly Script",
+			Content = "Fly script loaded! Works after reset. Press F or use the button.",
+			Icon = "solar:airplane-bold",
+		})
+	end,
+})
+
+-- Load Infinite Yield Button
+local IYButton = MiscTab:Button({
+	Title = Languages[CurrentLang].IYButton,
+	Callback = function()
+		loadstring(game:HttpGet("https://raw.githubusercontent.com/EdgeIY/infiniteyield/master/source"))()
+		WindUI:Notify({
+			Title = "Infinite Yield",
+			Content = "Infinite Yield loaded successfully!",
+			Icon = "solar:terminal-bold",
+		})
+	end,
+})
